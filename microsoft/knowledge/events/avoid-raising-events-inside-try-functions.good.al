@@ -3,7 +3,7 @@
 codeunit 50114 "Payment Processor"
 {
     [IntegrationEvent(false, false)]
-    procedure OnBeforeSubmitPayment(var PaymentAmount: Decimal; var Cancel: Boolean)
+    local procedure OnBeforeSubmitPayment(var PaymentAmount: Decimal; var Cancel: Boolean)
     begin
     end;
 
@@ -22,6 +22,23 @@ codeunit 50114 "Payment Processor"
         Success := TryCallPaymentGateway(PaymentAmount);
         if not Success then
             Error('Payment gateway call failed. Check connectivity and retry.');
+    end;
+
+    procedure ConfirmPayment(PaymentAmount: Decimal)
+    begin
+        // Bare call: no try boundary is active, so subscriber errors propagate to the caller.
+        TryPublishPaymentConfirmed(PaymentAmount);
+    end;
+
+    [IntegrationEvent(false, false)]
+    local procedure OnAfterConfirmPayment(PaymentAmount: Decimal)
+    begin
+    end;
+
+    [TryFunction]
+    local procedure TryPublishPaymentConfirmed(PaymentAmount: Decimal)
+    begin
+        OnAfterConfirmPayment(PaymentAmount);
     end;
 
     [TryFunction]

@@ -1,57 +1,58 @@
-codeunit 50400 "Test UI Handlers Good"
+// [FEATURE] Customer management
+codeunit 50400 "Test UI Handler Capture Good"
 {
     Subtype = Test;
 
     [Test]
-    [HandlerFunctions('ConfirmHandler,PostMessageHandler')]
-    procedure PostDocumentConfirmsAndMessages()
+    [HandlerFunctions('CustomerCardHandler')]
+    procedure CustomerCardShowsSelectedCustomer()
+    var
+        Customer: Record Customer;
     begin
-        Initialize();
+        // [SCENARIO] Opening the customer card for a customer passes that customer's number to the card handler
+        // [GIVEN] a newly created customer and an empty captured customer number
+        LibrarySales.CreateCustomer(Customer);
+        CapturedCustomerNo := '';
 
-        // [GIVEN] the test enqueues, in interaction order, what each handler
-        //         will see and how it should answer: the Confirm's expected
-        //         question plus the reply to return, then the expected Message.
-        LibraryVariableStorage.Enqueue('Post this document?'); // expected question (substring)
-        LibraryVariableStorage.Enqueue(true);                  // reply ConfirmHandler returns
-        LibraryVariableStorage.Enqueue('Posting completed.');  // expected message (substring)
+        // [WHEN] the customer card is opened for the customer
+        Page.RunModal(Page::"Customer Card", Customer);
 
-        // [WHEN] the code under test raises the Confirm and then the Message
-        RunPostingThatConfirmsAndMessages();
-
-        // [THEN] every enqueued expectation was consumed exactly once
-        LibraryVariableStorage.AssertEmpty();
+        // [THEN] the customer number captured by the card handler matches the customer
+        Assert.AreEqual(Customer."No.", CapturedCustomerNo, 'The customer card opened for the wrong customer.');
     end;
 
-    local procedure Initialize()
+    [Test]
+    [HandlerFunctions('CustomerCardHandler,CreditLimitNotificationHandler')]
+    procedure CustomerCardOpensForCustomerWithinCreditLimit()
+    var
+        Customer: Record Customer;
     begin
-        // Clear leftover values so a value leaked by an earlier test cannot
-        // cascade into this one.
-        LibraryVariableStorage.Clear();
+        // [SCENARIO] The customer card is opened for a newly created customer
+        // [GIVEN] a newly created customer and an empty captured customer number
+        LibrarySales.CreateCustomer(Customer);
+        CapturedCustomerNo := '';
+
+        // [WHEN] the customer card is opened for the customer
+        Page.RunModal(Page::"Customer Card", Customer);
+
+        // [THEN] the customer number captured by the card handler matches the customer
+        Assert.AreEqual(Customer."No.", CapturedCustomerNo, 'The customer card opened for the wrong customer.');
     end;
 
-    local procedure RunPostingThatConfirmsAndMessages()
+    [ModalPageHandler]
+    procedure CustomerCardHandler(var CustomerCard: TestPage "Customer Card")
     begin
-        // Stands in for the production routine that confirms, then messages.
-        if Confirm('Post this document?', false) then
-            Message('Posting completed.');
+        CapturedCustomerNo := CustomerCard."No.".Value();
     end;
 
-    [ConfirmHandler]
-    procedure ConfirmHandler(Question: Text[1024]; var Reply: Boolean)
+    [SendNotificationHandler(true)]
+    procedure CreditLimitNotificationHandler(var CreditLimitNotification: Notification): Boolean
     begin
-        // Verify the RIGHT dialog fired (substring match), then return the
-        // reply the test enqueued for it.
-        Assert.ExpectedConfirm(LibraryVariableStorage.DequeueText(), Question);
-        Reply := LibraryVariableStorage.DequeueBoolean();
-    end;
-
-    [MessageHandler]
-    procedure PostMessageHandler(Message: Text[1024])
-    begin
-        Assert.ExpectedMessage(LibraryVariableStorage.DequeueText(), Message);
+        exit(true);
     end;
 
     var
         Assert: Codeunit "Library Assert";
-        LibraryVariableStorage: Codeunit "Library - Variable Storage";
+        LibrarySales: Codeunit "Library - Sales";
+        CapturedCustomerNo: Code[20];
 }
